@@ -5,7 +5,19 @@
 #        (if that needs root, build first, then: sudo PREFIX=/usr/local ./install.sh)
 set -euo pipefail
 
-cd "$(dirname "$(readlink -f "$0")")"
+REPO="https://github.com/gemcaters/Luabake.git"
+SRC="${BASH_SOURCE[0]:-}"
+
+if [ -n "$SRC" ] && [ -f "$(dirname "$SRC")/Cargo.toml" ]; then
+    cd "$(dirname "$(readlink -f "$SRC")")"
+else
+    # piped from curl: fetch the source into a temp folder
+    command -v git >/dev/null || { echo "error: git not found" >&2; exit 1; }
+    TMP="$(mktemp -d)"
+    trap 'rm -rf "$TMP"' EXIT
+    git clone --depth=1 "$REPO" "$TMP/luabake"
+    cd "$TMP/luabake"
+fi
 
 PREFIX="${PREFIX:-$HOME/.local}"
 BINDIR="$PREFIX/bin"
