@@ -1,0 +1,8 @@
+[package]
+name = "luabake"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "luabake"
+path = "src/main.rs"
