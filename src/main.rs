@@ -11,6 +11,7 @@ fn main() {
     let mut includes: Vec<String> = Vec::new();
     let mut runtime: Option<String> = None;
     let mut output: Option<String> = None;
+    let mut fetch: Option<String> = None;
     let mut idx = 1;
     while idx < raw_args.len() {
         let a = &raw_args[idx];
@@ -82,12 +83,49 @@ fn main() {
                 continue;
             }
         }
+        if let Some(v) = a.strip_prefix("--fetch=") {
+            fetch = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("-f=") {
+            fetch = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if a == "--fetch" || a == "-f" {
+            if idx + 1 < raw_args.len() {
+                fetch = Some(raw_args[idx + 1].clone());
+                idx += 2;
+                continue;
+            }
+        }
+        if a == "-h" || a == "--help" {
+            print_help();
+            std::process::exit(0);
+        }
+        if a == "-v" || a == "--version" {
+            println!("luabake 0.1.0");
+            std::process::exit(0);
+        }
         args.push(a.clone());
         idx += 1;
     }
+    if let Some(rt) = &fetch {
+        match rt.as_str() {
+            "lua" => fetch_lua(),
+            "luajit" => fetch_luajit(),
+            other => {
+                eprintln!("unknown fetch target: {} (use lua or luajit)", other);
+                std::process::exit(1);
+            }
+        }
+        std::process::exit(0);
+    }
+
     if args.is_empty() {
         eprintln!("luabake 0.1.0");
-        eprintln!("usage: luabake [-lang rust|zig|c] [-runtime lua|luajit] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>]");
+        eprintln!("usage: luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--fetch lua|luajit]");
         std::process::exit(1);
     }
 
@@ -817,4 +855,62 @@ end\n",
     } else {
         std::process::exit(1);
     }
+}
+
+fn run_checked(prog: &str, args: &[&str]) {
+    let status = Command::new(prog)
+        .args(args)
+        .status()
+        .unwrap_or_else(|e| {
+            eprintln!("failed to run {}: {}", prog, e);
+            std::process::exit(1);
+        });
+    if !status.success() {
+        eprintln!("{} failed", prog);
+        std::process::exit(1);
+    }
+}
+
+fn fetch_lua() {
+    let lib = Path::new("vendor/lua-5.5.1/src/liblua.a");
+    if lib.exists() {
+        println!("lua runtime already present");
+        return;
+    }
+    let _ = fs::create_dir_all("vendor");
+    let tarball = "/tmp/lua-5.5.1.tar.gz";
+    run_checked("curl", &["-fL", "-o", tarball, "https://www.lua.org/ftp/lua-5.5.1.tar.gz"]);
+    let _ = fs::create_dir_all("vendor/lua-5.5.1");
+    run_checked("tar", &["-xzf", tarball, "-C", "vendor/lua-5.5.1", "--strip-components=1"]);
+    run_checked("make", &["-C", "vendor/lua-5.5.1/src", "liblua.a"]);
+    println!("fetched lua");
+}
+
+fn fetch_luajit() {
+    let lib = Path::new("vendor/luajit/src/libluajit.a");
+    if lib.exists() {
+        println!("luajit runtime already present");
+        return;
+    }
+    let _ = fs::create_dir_all("vendor");
+    if Path::new("vendor/luajit").exists() {
+        let _ = fs::remove_dir_all("vendor/luajit");
+    }
+    run_checked("git", &["clone", "--depth", "1", "https://github.com/LuaJIT/LuaJIT", "vendor/luajit"]);
+    run_checked("make", &["-C", "vendor/luajit/src", "libluajit.a"]);
+    println!("fetched luajit");
+}
+
+fn print_help() {
+    println!("luabake 0.1.0");
+    println!("usage: luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--fetch lua|luajit]");
+    println!();
+    println!("options:");
+    println!("  -lang, --lang <rust|zig|c>       backend to use (default rust)");
+    println!("  -runtime, --runtime <lua|luajit> use vendored runtime library");
+    println!("  -o, --output <name>              output binary name");
+    println!("  --include, -include <lua>        add an extra lua module");
+    println!("  --fetch, -f <lua|luajit>         fetch and build a missing runtime");
+    println!("  -h, --help                       show this help");
+    println!("  -v, --version                    show version");
 }
