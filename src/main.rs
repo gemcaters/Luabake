@@ -59,6 +59,7 @@ fn main() {
     let mut runtime: Option<String> = None;
     let mut output: Option<String> = None;
     let mut fetch: Option<String> = None;
+    let mut lfetch: Option<String> = None;
     let mut idx = 1;
     while idx < raw_args.len() {
         let a = &raw_args[idx];
@@ -147,6 +148,23 @@ fn main() {
                 continue;
             }
         }
+        if let Some(v) = a.strip_prefix("--lfetch=") {
+            lfetch = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("-lfetch=") {
+            lfetch = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if a == "--lfetch" || a == "-lfetch" {
+            if idx + 1 < raw_args.len() {
+                lfetch = Some(raw_args[idx + 1].clone());
+                idx += 2;
+                continue;
+            }
+        }
         if let Some(v) = a.strip_prefix("--library=") {
             extra_libs.push(v.to_string());
             idx += 1;
@@ -204,9 +222,14 @@ fn main() {
         std::process::exit(0);
     }
 
+    if let Some(lib) = &lfetch {
+        crate::fetch::fetch_library(lib);
+        std::process::exit(0);
+    }
+
     if args.is_empty() {
         eprintln!("luabake 0.1.0");
-        eprintln!("usage: luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--cmod <name>] [--fetch lua|luajit]");
+        eprintln!("usage: luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--cmod <name>] [--fetch lua|luajit] [--lfetch <library>]");
         std::process::exit(1);
     }
 

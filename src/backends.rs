@@ -2,7 +2,6 @@ use std::env;
 use std::fs;
 use std::path::Path;
 use std::process::Command;
-
 pub fn run_backend(
     lang: &str,
     mainlua: &str,
@@ -45,14 +44,14 @@ if lang == "zig" {
     out.push_str("extern \"C\" fn lua_pushlstring(L: ?*anyopaque, s: [*]const u8, l: usize) void;\n");
     out.push_str("extern \"C\" fn lua_rawseti(L: ?*anyopaque, idx: c_int, n: c_int) void;\n");
     out.push_str("extern \"C\" fn lua_setfield(L: ?*anyopaque, idx: c_int, k: [*:0]const u8) void;\n");
-        out.push_str("extern \"C\" fn lua_getglobal(L: ?*anyopaque, name: [*:0]const u8) void;\n");
-        out.push_str("extern \"C\" fn lua_getfield(L: ?*anyopaque, idx: c_int, k: [*:0]const u8) void;\n");
-        out.push_str("extern \"C\" fn lua_pushcclosure(L: ?*anyopaque, f: *const anyopaque, nupvalues: c_int) void;\n");
-        out.push_str("extern \"C\" fn lua_settop(L: ?*anyopaque, idx: c_int) void;\n");
-        for cmod in cmods {
-            let sym = cmod.replace('.', "_");
-            out.push_str(&format!("extern \"C\" fn luaopen_{}(L: ?*anyopaque) c_int;\n", sym));
-        }
+    out.push_str("extern \"C\" fn lua_getglobal(L: ?*anyopaque, name: [*:0]const u8) void;\n");
+    out.push_str("extern \"C\" fn lua_getfield(L: ?*anyopaque, idx: c_int, k: [*:0]const u8) void;\n");
+    out.push_str("extern \"C\" fn lua_pushcclosure(L: ?*anyopaque, f: *const anyopaque, nupvalues: c_int) void;\n");
+    out.push_str("extern \"C\" fn lua_settop(L: ?*anyopaque, idx: c_int) void;\n");
+    for cmod in cmods {
+        let sym = cmod.replace('.', "_");
+        out.push_str(&format!("extern \"C\" fn luaopen_{}(L: ?*anyopaque) c_int;\n", sym));
+    }
     out.push_str("extern \"C\" fn printf(fmt: [*:0]const u8, ...) c_int;\n\n");
 
     // bootstrap bytes
@@ -261,14 +260,14 @@ if lang == "c" {
     out.push_str("extern void lua_pushlstring(lua_State *L, const char *s, size_t l);\n");
     out.push_str("extern void lua_rawseti(lua_State *L, int idx, int n);\n");
     out.push_str("extern void lua_setfield(lua_State *L, int idx, const char *k);\n\n");
-        out.push_str("extern void lua_getglobal(lua_State *L, const char *name);\n");
-        out.push_str("extern void lua_getfield(lua_State *L, int idx, const char *k);\n");
-        out.push_str("extern void lua_pushcclosure(lua_State *L, int (*f)(lua_State *), int nups);\n");
-        out.push_str("extern void lua_settop(lua_State *L, int idx);\n");
-        for cmod in cmods {
-            let sym = cmod.replace('.', "_");
-            out.push_str(&format!("extern int luaopen_{}(lua_State *L);\n", sym));
-        }
+    out.push_str("extern void lua_getglobal(lua_State *L, const char *name);\n");
+    out.push_str("extern void lua_getfield(lua_State *L, int idx, const char *k);\n");
+    out.push_str("extern void lua_pushcclosure(lua_State *L, int (*f)(lua_State *), int nups);\n");
+    out.push_str("extern void lua_settop(lua_State *L, int idx);\n");
+    for cmod in cmods {
+        let sym = cmod.replace('.', "_");
+        out.push_str(&format!("extern int luaopen_{}(lua_State *L);\n", sym));
+    }
 
     let bootstrap_lua = format!(
         "local args = {{...}}\nlocal lua_bundle = args[1]\n\n\
@@ -355,20 +354,20 @@ end\n",
         out.push_str("    lua_setglobal(L, \"arg\");\n");
     } else {
         out.push_str("    lua_setfield(L, -10002, \"arg\");\n");
-        if !cmods.is_empty() {
-            if lua55 {
-                out.push_str("    lua_getglobal(L, \"package\");\n");
-            } else {
-                out.push_str("    lua_getfield(L, -10002, \"package\");\n");
-            }
-            out.push_str("    lua_getfield(L, -1, \"preload\");\n");
-            for cmod in cmods {
-                let sym = cmod.replace('.', "_");
-                out.push_str(&format!("    lua_pushcclosure(L, luaopen_{}, 0);\n", sym));
-                out.push_str(&format!("    lua_setfield(L, -2, \"{}\");\n", cmod));
-            }
-            out.push_str("    lua_settop(L, -3);\n");
+    }
+    if !cmods.is_empty() {
+        if lua55 {
+            out.push_str("    lua_getglobal(L, \"package\");\n");
+        } else {
+            out.push_str("    lua_getfield(L, -10002, \"package\");\n");
         }
+        out.push_str("    lua_getfield(L, -1, \"preload\");\n");
+        for cmod in cmods {
+            let sym = cmod.replace('.', "_");
+            out.push_str(&format!("    lua_pushcclosure(L, luaopen_{}, 0);\n", sym));
+            out.push_str(&format!("    lua_setfield(L, -2, \"{}\");\n", cmod));
+        }
+        out.push_str("    lua_settop(L, -3);\n");
     }
     if lua55 {
         out.push_str("    if (luaL_loadbufferx(L, BOOTSTRAP, sizeof(BOOTSTRAP), \"luabake\", NULL) != 0) {\n");
@@ -438,7 +437,7 @@ end\n",
     } else {
         std::process::exit(1);
     }
-}
+    }
 
 let main_mod = crate::dotpath_noext(mainlua);
 let bootstrap_lua = format!(
@@ -688,5 +687,4 @@ if status.success() {
 } else {
     std::process::exit(1);
 }
-
 }
