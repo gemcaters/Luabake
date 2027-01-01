@@ -11,6 +11,7 @@ pub fn run_backend(
     output: &Option<String>,
     sources: &[(String, Vec<u8>)],
     cmods: &[String],
+    kind: &str,
 ) {
 // Zig backend
 if lang == "zig" {
@@ -204,15 +205,28 @@ end\n",
         std::process::exit(1);
     }
     let mut cmd = Command::new(&zig);
-    cmd.arg("build-exe").arg(&outfilename);
-    for lib in libs {
-        cmd.arg(lib);
+    match kind {
+        "obj" => { cmd.arg("build-obj"); }
+        "so" => { cmd.arg("build-lib").arg("-dynamic"); }
+        "a" => { cmd.arg("build-lib"); }
+        _ => { cmd.arg("build-exe"); }
     }
-    for o in other {
-        cmd.arg(o);
+    cmd.arg(&outfilename);
+    if kind != "obj" {
+        for lib in libs {
+            cmd.arg(lib);
+        }
+        for o in other {
+            cmd.arg(o);
+        }
     }
     cmd.arg("-O").arg("ReleaseSmall");
-    cmd.arg("-lc").arg("-lm").arg("-ldl");
+    if kind == "obj" || kind == "so" {
+        cmd.arg("-fPIC");
+    }
+    if kind != "obj" {
+        cmd.arg("-lc").arg("-lm").arg("-ldl");
+    }
     cmd.arg("-fstrip");
     cmd.arg("--gc-sections");
     cmd.arg("-ffunction-sections");
@@ -417,17 +431,50 @@ end\n",
     if check.is_err() || !check.unwrap().status.success() {
         // cc may not support --version (e.g. tcc); try -v? just proceed
     }
+    if kind == "a" {
+        let o_file = format!("{}.o", binname);
+        let mut cmd = Command::new(&cc);
+        cmd.arg("-c").arg(&outfilename).arg("-Os").arg("-o").arg(&o_file);
+        println!("{:?}", cmd);
+        let status = cmd.status().unwrap_or_else(|e| {
+            eprintln!("failed to run cc: {}", e);
+            std::process::exit(1);
+        });
+        if !status.success() {
+            std::process::exit(1);
+        }
+        let ar_args: Vec<String> = vec!["rcs".to_string(), binname.clone(), o_file.clone()];
+        let ar_refs: Vec<&str> = ar_args.iter().map(|s| s.as_str()).collect();
+        let status = Command::new("ar").args(&ar_refs).status().unwrap_or_else(|e| {
+            eprintln!("failed to run ar: {}", e);
+            std::process::exit(1);
+        });
+        if status.success() {
+            std::process::exit(0);
+        } else {
+            std::process::exit(1);
+        }
+    }
     let mut cmd = Command::new(&cc);
     cmd.arg(&outfilename);
-    for lib in libs {
-        cmd.arg(lib);
+    if kind == "obj" {
+        cmd.arg("-c");
+    } else if kind == "so" {
+        cmd.arg("-shared").arg("-fPIC");
     }
-    for o in other {
-        cmd.arg(o);
+    if kind != "obj" {
+        for lib in libs {
+            cmd.arg(lib);
+        }
+        for o in other {
+            cmd.arg(o);
+        }
     }
     cmd.arg("-Os");
     cmd.arg("-o").arg(&binname);
-    cmd.arg("-lc").arg("-lm").arg("-ldl");
+    if kind != "obj" {
+        cmd.arg("-lc").arg("-lm").arg("-ldl");
+    }
     println!("{:?}", cmd);
     let status = cmd.status().unwrap_or_else(|e| {
         eprintln!("failed to run cc: {}", e);
@@ -661,22 +708,35 @@ if check.is_err() || !check.unwrap().status.success() {
 let mut cmd = Command::new(&rustc);
 cmd.arg(&outfilename);
 cmd.arg("--crate-name").arg(&main_basename);
+if kind == "obj" {
+    cmd.arg("--emit").arg("obj");
+} else if kind == "so" {
+    cmd.arg("--crate-type").arg("cdylib");
+} else if kind == "a" {
+    cmd.arg("--crate-type").arg("staticlib");
+}
 cmd.arg("-C").arg("linker=cc");
 cmd.arg("-C").arg("opt-level=z");
 cmd.arg("-C").arg("lto=fat");
 cmd.arg("-C").arg("codegen-units=1");
 cmd.arg("-C").arg("panic=abort");
 cmd.arg("-C").arg("strip=symbols");
-for lib in libs {
-    cmd.arg("-C").arg(format!("link-arg={}", lib));
+if kind != "obj" {
+    for lib in libs {
+        cmd.arg("-C").arg(format!("link-arg={}", lib));
+    }
+    for o in other {
+        cmd.arg("-C").arg(format!("link-arg={}", o));
+    }
+    cmd.arg("-C").arg("link-arg=-lc");
+    cmd.arg("-C").arg("link-arg=-lm");
+    cmd.arg("-C").arg("link-arg=-ldl");
 }
-for o in other {
-    cmd.arg("-C").arg(format!("link-arg={}", o));
-}
-cmd.arg("-C").arg("link-arg=-lc");
-cmd.arg("-C").arg("link-arg=-lm");
-cmd.arg("-C").arg("link-arg=-ldl");
-let binary = format!("{}{}", binname, std::env::consts::EXE_SUFFIX);
+let binary = if kind == "exe" {
+    format!("{}{}", binname, std::env::consts::EXE_SUFFIX)
+} else {
+    binname.clone()
+};
 cmd.arg("-o").arg(&binary);
 println!("{:?}", cmd);
 let status = cmd.status().unwrap_or_else(|e| {

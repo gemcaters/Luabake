@@ -1,7 +1,7 @@
 # Usage of luabake
 - The message is unclearer
 ```
-luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--cmod <name>] [--fetch lua|luajit] [--lfetch <library>]
+luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] [-kind exe|obj|so|a] main.lua [require.lua ...] [lib.a ...] [-flags ...] [--include <lua>] [--cmod <name>] [--fetch lua|luajit] [--lfetch <library>]
 ```
 
 `-lang rust|zig|c` let you emit the select lang then compile it with their own compiler.
@@ -9,6 +9,8 @@ luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.l
 `-runtime lua|luajit` Let you pick runtime for it. which luajit preformance much faster than lua
 
 `-o <name>` Output the name given
+
+`-kind exe|obj|so|a` Output kind (default exe; inferred from -o ext)
 
 `--include <lua>` let u require the lua that main need or other need.
 

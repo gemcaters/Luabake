@@ -29,7 +29,7 @@ pub fn fetch_lua() {
     run_checked("curl", &["-fL", "-o", tarball, "https://www.lua.org/ftp/lua-5.5.1.tar.gz"]);
     let _ = fs::create_dir_all("vendor/lua");
     run_checked("tar", &["-xzf", tarball, "-C", "vendor/lua", "--strip-components=1"]);
-    run_checked("make", &["-C", "vendor/lua/src", "liblua.a"]);
+    run_checked("make", &["-C", "vendor/lua/src", "MYCFLAGS=-fPIC", "liblua.a"]);
     println!("fetched lua");
 }
 

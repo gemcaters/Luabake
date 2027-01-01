@@ -222,6 +222,7 @@ fn main() {
     let mut fetch: Option<String> = None;
     let mut lfetch: Option<String> = None;
     let mut disable_warning_usage = false;
+    let mut kind: Option<String> = None;
     let mut idx = 1;
     while idx < raw_args.len() {
         let a = &raw_args[idx];
@@ -365,6 +366,40 @@ fn main() {
             disable_warning_usage = true;
             idx += 1;
             continue;
+        }
+        if let Some(v) = a.strip_prefix("--kind=") {
+            kind = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("-kind=") {
+            kind = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if a == "--kind" || a == "-kind" {
+            if idx + 1 < raw_args.len() {
+                kind = Some(raw_args[idx + 1].clone());
+                idx += 2;
+                continue;
+            }
+        }
+        if let Some(v) = a.strip_prefix("--type=") {
+            kind = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if let Some(v) = a.strip_prefix("-type=") {
+            kind = Some(v.to_string());
+            idx += 1;
+            continue;
+        }
+        if a == "--type" || a == "-type" {
+            if idx + 1 < raw_args.len() {
+                kind = Some(raw_args[idx + 1].clone());
+                idx += 2;
+                continue;
+            }
         }
         if a == "-h" || a == "--help" {
             crate::help::print_help();
@@ -559,6 +594,22 @@ fn main() {
         }
     }
 
-    crate::backends::run_backend(&lang, mainlua, &libs, &other, lua55, &output, &sources, &cmods);
+    let kind = kind.unwrap_or_else(|| {
+        if let Some(o) = &output {
+            let low = o.to_lowercase();
+            if low.ends_with(".o") {
+                return "obj".to_string();
+            }
+            if low.ends_with(".so") || low.ends_with(".dylib") {
+                return "so".to_string();
+            }
+            if low.ends_with(".a") {
+                return "a".to_string();
+            }
+        }
+        "exe".to_string()
+    });
+    let kind = kind.as_str();
+    crate::backends::run_backend(&lang, mainlua, &libs, &other, lua55, &output, &sources, &cmods, kind);
 }
 
