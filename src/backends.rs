@@ -425,6 +425,7 @@ end\n",
     for o in other {
         cmd.arg(o);
     }
+    cmd.arg("-Os");
     cmd.arg("-o").arg(&binname);
     cmd.arg("-lc").arg("-lm").arg("-ldl");
     println!("{:?}", cmd);

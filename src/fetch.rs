@@ -109,15 +109,30 @@ fn find_package(index: &str, name: &str) -> Option<String> {
     Some(index[start..end].to_string())
 }
 
-fn lua_include_dir() -> &'static str {
-    if Path::new("vendor/lua/src/lua.h").exists() {
-        "vendor/lua/src"
-    } else if Path::new("vendor/luajit/src/lua.h").exists() {
-        "vendor/luajit/src"
-    } else {
-        // fetch lua runtime to get headers
-        fetch_lua();
-        "vendor/lua/src"
+fn lua_include_dir(runtime: Option<&str>) -> &'static str {
+    match runtime {
+        Some("lua") => {
+            if !Path::new("vendor/lua/src/lua.h").exists() {
+                fetch_lua();
+            }
+            "vendor/lua/src"
+        }
+        Some("luajit") => {
+            if !Path::new("vendor/luajit/src/lua.h").exists() {
+                fetch_luajit();
+            }
+            "vendor/luajit/src"
+        }
+        _ => {
+            if Path::new("vendor/lua/src/lua.h").exists() {
+                "vendor/lua/src"
+            } else if Path::new("vendor/luajit/src/lua.h").exists() {
+                "vendor/luajit/src"
+            } else {
+                fetch_lua();
+                "vendor/lua/src"
+            }
+        }
     }
 }
 
@@ -125,7 +140,7 @@ fn url_encode_path(p: &str) -> String {
     p.replace('/', "%2F")
 }
 
-pub fn fetch_library(name: &str) {
+pub fn fetch_library(name: &str, runtime: Option<&str>) {
     let lib_path = format!("vendor/libs/lib{}.a", name);
     if Path::new(&lib_path).exists() {
         println!("library {} already present", name);
@@ -162,7 +177,7 @@ pub fn fetch_library(name: &str) {
         }
     }
 
-    let include_dir = lua_include_dir();
+    let include_dir = lua_include_dir(runtime);
     let mut o_files: Vec<String> = Vec::new();
     for obj in &objects {
         let c_path = format!("vendor/libs/{}", obj);

@@ -6,11 +6,18 @@ pub fn print_help() {
     println!("  -lang, --lang <rust|zig|c>       backend to use (default rust)");
     println!("  -runtime, --runtime <lua|luajit> use vendored runtime library");
     println!("  -o, --output <name>              output binary name");
-    println!("  --include, -include <lua>        add an extra lua module");
+    println!("  --include, -include <lua|glob>  add an extra lua module (glob supported)");
+    println!("  -dwu, --dwu                     disable unused-include warnings");
     println!("  --cmod, -cmod <name>            register a C module opener (luaopen_<name>)");
     println!("  --fetch, -f <lua|luajit>         fetch and build a missing runtime");
     println!("  --lfetch, -lfetch <library>      fetch a library package into vendor/libs");
     println!("  -h, --help                       show this help");
     println!("  -v, --version                    show version");
+    println!();
+    println!("notes:");
+    println!("  --lfetch downloads the package into vendor/libs, compiles its C files");
+    println!("  with the Lua headers, and archives vendor/libs/lib<name>.a.");
+    println!("  It prints system deps and link libs; pass system libs with --library or flags.");
+    println!("  Libraries in vendor/libs are linked and registered automatically.");
+    println!("  Use --runtime lua with Lua 5.5 headers, or --runtime luajit with LuaJIT.");
 }
-
