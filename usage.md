@@ -5,11 +5,17 @@ luabake [-lang rust|zig|c] [-runtime lua|luajit] [-o output] main.lua [require.l
 ```
 
 `-lang rust|zig|c` let you emit the select lang then compile it with their own compiler.
+
 `-runtime lua|luajit` Let you pick runtime for it. which luajit preformance much faster than lua
+
 `-o <name>` Output the name given
+
 `--include <lua>` let u require the lua that main need or other need.
+
 `--cmod <c> ` handle c module intended to be load by lua
+
 `--fetch lua|luajit` fetch the latest lua possible then compile it
+
 `--lfetch <library>` fetch the library from the repository that are compiled to compatiable with lua
 
 ## Structure
